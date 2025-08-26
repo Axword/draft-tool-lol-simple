@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LoL Draft – prosto (bany u góry, picki po bokach)</title>
+  <style>
+    :root{
+      --bg:#0f1116;
+      --panel:#151823;
+      --slot:#1b2030;
+      --slotBorder:#232a3b;
+      --text:#e6ecff;
+      --muted:#96a0ba;
+      --blue:#5aa4ff;
+      --red:#ff6e7a;
+      --accent:#2a3147;
+      --focus:#e6ecff33;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif;
+    }
+    .wrap{
+      max-width:1200px;
+      margin:0 auto;
+      padding:16px;
+    }
+
+    /* GÓRA = BANY (dwie strony obok siebie) */
+    .top{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      margin-bottom:12px;
+    }
+    .sideBar{
+      background:var(--panel);
+      border-radius:10px;
+      padding:10px 12px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      border:1px solid var(--accent);
+    }
+    .sideBar .title{
+      font-weight:800;
+      letter-spacing:.5px;
+      font-size:14px;
+      padding:6px 10px;
+      border-radius:6px;
+      background:#1f2333;
+    }
+    .title.blue{ color:#111; background:linear-gradient(90deg, var(--blue), #6ee1ff); }
+    .title.red{ color:#111; background:linear-gradient(90deg, var(--red), #ffb199); }
+    .slotRow{
+      display:flex; gap:8px; flex-wrap:wrap;
+    }
+
+    /* Sloty (wspólne dla picków i banów) */
+    .slot{
+      position:relative;
+      width:70px; height:70px;
+      border-radius:10px;
+      background:var(--slot);
+      border:1px solid var(--slotBorder);
+      display:flex; align-items:center; justify-content:center;
+      overflow:hidden;
+      cursor:pointer;
+      transition:transform .05s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .slot:hover{ transform: translateY(-1px); border-color:#33405c; }
+    .slot.active{ box-shadow:0 0 0 3px var(--focus) inset; }
+    .slot img{ width:100%; height:100%; object-fit:cover; display:none; }
+    .slot.filled img{ display:block; }
+    .slot .placeholder{
+      font-size:22px; color:var(--muted); user-select:none;
+    }
+    .slot .remove{
+      position:absolute; right:4px; top:4px;
+      width:20px; height:20px;
+      border-radius:50%;
+      border:1px solid #2a3147;
+      background:#0b0f19cc;
+      color:#c8d2ff;
+      font-weight:700;
+      line-height:18px;
+      text-align:center;
+      cursor:pointer;
+      display:none;
+    }
+    .slot.filled .remove{ display:block; }
+
+    /* ŚRODEK = lista championów, PO BOKACH = PICKI */
+    .middle{
+      display:grid;
+      grid-template-columns: 120px 1fr 120px;
+      gap:12px;
+      min-height:520px;
+    }
+    .sideCol{
+      display:flex; flex-direction:column; gap:10px;
+      padding:10px 0;
+    }
+    .sideItem{
+      display:flex; align-items:center; gap:8px;
+    }
+    .sideItem .label{
+      width:34px; text-align:right; font-weight:700; color:var(--muted);
+    }
+    .sideItem .label.blue{ color:var(--blue); }
+    .sideItem .label.red{ color:var(--red); }
+    .pickSlot{ width:58px; height:58px; }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--accent);
+      border-radius:12px;
+      display:flex; flex-direction:column;
+      overflow:hidden;
+      min-height:520px;
+    }
+    .toolbar{
+      padding:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      border-bottom:1px solid var(--accent);
+      background:#121629;
+    }
+    .search{
+      flex:1;
+      background:#0f1323;
+      border:1px solid #25304a;
+      color:var(--text);
+      padding:10px 12px; border-radius:8px; outline:none;
+      min-width:190px;
+    }
+    .btn{
+      background:#0f1323; color:#d9e2ff; border:1px solid #2a3451;
+      padding:10px 12px; border-radius:8px; cursor:pointer; font-weight:600;
+    }
+    .btn:hover{ background:#131a33; }
+    .hint{ color:var(--muted); font-size:13px; }
+
+    .grid{
+      padding:12px;
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap:12px;
+      overflow:auto;
+      max-height:calc(100vh - 260px);
+    }
+    .champ{
+      background:#0f1323; border:1px solid #26324f;
+      border-radius:10px; padding:8px; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; gap:6px;
+      transition:transform .05s ease, border-color .15s ease, background .15s ease;
+    }
+    .champ:hover{ transform: translateY(-1px); border-color:#3b4c76; background:#111836; }
+    .champ img{ width:64px; height:64px; border-radius:8px; object-fit:cover; display:block; }
+    .champ .name{ font-size:12px; text-align:center; color:#dbe5ff; }
+    .champ.taken{
+      opacity:.45; filter:grayscale(.3); pointer-events:none;
+    }
+
+    .empty{
+      padding:18px; text-align:center; color:var(--muted);
+      display:none;
+    }
+    .empty.show{ display:block; }
+    .loadInline{
+      display:inline-block; margin-top:8px;
+    }
+
+    @media (max-width: 920px){
+      .middle{ grid-template-columns: 1fr; }
+      .sideCol{ order:2; flex-direction:row; flex-wrap:wrap; }
+      .sideItem{ flex: 1 1 120px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- GÓRA: BANY -->
+    <section class="top">
+      <div class="sideBar">
+        <div class="title blue">BLUE BANS</div>
+        <div class="slotRow" id="bans-blue">
+          <button type="button" class="slot" data-type="ban" data-side="blue" data-index="0">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="blue" data-index="1">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="blue" data-index="2">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="blue" data-index="3">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="blue" data-index="4">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sideBar">
+        <div class="title red">RED BANS</div>
+        <div class="slotRow" id="bans-red">
+          <button type="button" class="slot" data-type="ban" data-side="red" data-index="0">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="red" data-index="1">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="red" data-index="2">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="red" data-index="3">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <button type="button" class="slot" data-type="ban" data-side="red" data-index="4">
+            <img alt=""><span class="placeholder">⛔</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ŚRODEK: PICKI po bokach, lista championów na środku -->
+    <section class="middle">
+      <!-- PICKI – BLUE po lewej -->
+      <aside class="sideCol">
+        <div class="sideItem">
+          <div class="label blue">B1</div>
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="blue" data-index="0">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+        <div class="sideItem">
+          <div class="label blue">B2</div>
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="blue" data-index="1">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+        <div class="sideItem">
+          <div class="label blue">B3</div>
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="blue" data-index="2">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+        <div class="sideItem">
+          <div class="label blue">B4</div>
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="blue" data-index="3">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+        <div class="sideItem">
+          <div class="label blue">B5</div>
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="blue" data-index="4">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- PANEL ŚRODKOWY -->
+      <section class="panel">
+        <div class="toolbar">
+          <input id="search" class="search" type="search" placeholder="Szukaj bohatera..." />
+          <button id="reset" class="btn" type="button">Reset draftu</button>
+          <span id="activeInfo" class="hint">Wybierz slot (ban u góry lub pick po bokach), a potem kliknij bohatera.</span>
+          <label class="btn loadInline">
+            Wczytaj champions.json
+            <input id="filePicker" type="file" accept=".json" style="display:none">
+          </label>
+        </div>
+
+        <div id="fallback" class="empty">Próba wczytania champions.json... Jeśli otwierasz plik bez serwera, użyj przycisku “Wczytaj champions.json”.</div>
+        <div id="grid" class="grid" aria-live="polite"></div>
+      </section>
+
+      <!-- PICKI – RED po prawej -->
+      <aside class="sideCol">
+        <div class="sideItem">
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="red" data-index="0">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <div class="label red">R1</div>
+        </div>
+        <div class="sideItem">
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="red" data-index="1">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <div class="label red">R2</div>
+        </div>
+        <div class="sideItem">
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="red" data-index="2">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <div class="label red">R3</div>
+        </div>
+        <div class="sideItem">
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="red" data-index="3">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <div class="label red">R4</div>
+        </div>
+        <div class="sideItem">
+          <button type="button" class="slot pickSlot" data-type="pick" data-side="red" data-index="4">
+            <img alt=""><span class="placeholder">+</span><span class="remove" title="Usuń">×</span>
+          </button>
+          <div class="label red">R5</div>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    // Stan draftu
+    const state = {
+      picks: { blue:[null,null,null,null,null], red:[null,null,null,null,null] },
+      bans:  { blue:[null,null,null,null,null], red:[null,null,null,null,null] },
+      active: null, // { type:'pick'|'ban', side:'blue'|'red', index:Number, el:HTMLElement }
+      champs: [],
+      version: '15.14.1' // fallback; nadpisane z pliku
+    };
+
+    // Pomocnicze mapowanie 'pick'/'ban' -> 'picks'/'bans'
+    const bucket = t => (t === 'pick' ? 'picks' : 'bans');
+
+    const grid = document.getElementById('grid');
+    const search = document.getElementById('search');
+    const resetBtn = document.getElementById('reset');
+    const activeInfo = document.getElementById('activeInfo');
+    const filePicker = document.getElementById('filePicker');
+    const fallbackBox = document.getElementById('fallback');
+
+    // URL obrazków z Data Dragon
+    const getImg = (c) => `https://ddragon.leagueoflegends.com/cdn/${state.version}/img/champion/${c.image.full}`;
+
+    // Zbiór użytych id (picki + bany)
+    function usedIds(){
+      const out = new Set();
+      ['picks','bans'].forEach(kind => {
+        ['blue','red'].forEach(side => {
+          state[kind][side].forEach(x => { if(x) out.add(x.id); });
+        });
+      });
+      return out;
+    }
+
+    // Rysowanie listy championów
+    function renderGrid(){
+      if(!state.champs.length){
+        grid.innerHTML = '';
+        return;
+      }
+      const q = search.value.trim().toLowerCase();
+      const taken = usedIds();
+      grid.innerHTML = '';
+      state.champs
+        .filter(c => c.name.toLowerCase().includes(q))
+        .forEach(c => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'champ';
+          el.dataset.id = c.id;
+          if(taken.has(c.id)) el.classList.add('taken');
+          el.innerHTML = `
+            <img src="${getImg(c)}" alt="${c.name}" loading="lazy">
+            <div class="name">${c.name}</div>
+          `;
+          el.addEventListener('click', () => onChampionClick(c));
+          grid.appendChild(el);
+        });
+    }
+
+    // Klik na championie => wpisz w aktywny slot
+    function onChampionClick(champ){
+      if(!state.active){
+        flashInfo('Najpierw kliknij slot (pick lub ban).');
+        return;
+      }
+      if(usedIds().has(champ.id)){
+        flashInfo('Ta postać jest już użyta.');
+        return;
+      }
+      const { type, side, index } = state.active;
+      const data = { id: champ.id, name: champ.name, img: getImg(champ) };
+      state[bucket(type)][side][index] = data; // naprawa: używamy 'picks'/'bans'
+      renderSlots();
+      renderGrid();
+    }
+
+    function flashInfo(text){
+      activeInfo.textContent = text;
+      activeInfo.style.color = '#ffd37a';
+      setTimeout(() => { activeInfo.style.color = ''; updateActiveInfo(); }, 1200);
+    }
+
+    // Inicjowanie obsługi slotów
+    function setupSlots(){
+      document.querySelectorAll('.slot').forEach(slot => {
+        slot.addEventListener('click', (e) => {
+          if(e.target.classList.contains('remove')){
+            e.stopPropagation();
+            clearSlot(slot);
+            return;
+          }
+          setActive(slot);
+        });
+      });
+      renderSlots();
+    }
+
+    function setActive(slot){
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('active'));
+      slot.classList.add('active');
+      state.active = {
+        type:  slot.dataset.type,
+        side:  slot.dataset.side,
+        index: Number(slot.dataset.index),
+        el:    slot
+      };
+      updateActiveInfo();
+    }
+
+    function updateActiveInfo(){
+      if(!state.active){
+        activeInfo.textContent = 'Wybierz slot (ban u góry lub pick po bokach), a potem kliknij bohatera.';
+        return;
+      }
+      const {type, side, index} = state.active;
+      const S = side === 'blue' ? 'Blue' : 'Red';
+      const T = type === 'pick' ? 'Pick' : 'Ban';
+      activeInfo.textContent = `Aktywny slot: ${T} – ${S} – #${index+1}`;
+    }
+
+    function clearSlot(slot){
+      const type = slot.dataset.type;
+      const side = slot.dataset.side;
+      const index = Number(slot.dataset.index);
+      state[bucket(type)][side][index] = null; // naprawa
+      renderSlots();
+      renderGrid();
+    }
+
+    function renderSlots(){
+      document.querySelectorAll('.slot').forEach(slot => {
+        const type = slot.dataset.type;
+        const side = slot.dataset.side;
+        const index = Number(slot.dataset.index);
+        const data = state[bucket(type)][side][index]; // naprawa
+
+        const img = slot.querySelector('img');
+        const placeholder = slot.querySelector('.placeholder');
+
+        if(data){
+          img.src = data.img;
+          img.alt = data.name;
+          slot.classList.add('filled');
+          placeholder.style.display = 'none';
+        }else{
+          img.removeAttribute('src');
+          img.alt = '';
+          slot.classList.remove('filled');
+          placeholder.style.display = '';
+        }
+      });
+    }
+
+    // Reset wszystkiego
+    resetBtn.addEventListener('click', () => {
+      if(!confirm('Na pewno zresetować cały draft?')) return;
+      state.picks.blue = [null,null,null,null,null];
+      state.picks.red  = [null,null,null,null,null];
+      state.bans.blue  = [null,null,null,null,null];
+      state.bans.red   = [null,null,null,null,null];
+      state.active = null;
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('active'));
+      updateActiveInfo();
+      renderSlots();
+      renderGrid();
+    });
+
+    // Szukajka
+    search.addEventListener('input', renderGrid);
+
+    // Ładowanie champions.json (automatycznie lub ręcznie)
+    async function tryLoadFromLocalFile(){
+      try{
+        fallbackBox.classList.add('show');
+        const res = await fetch('champions.json', { cache:'no-store' });
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        const json = await res.json();
+        initWithChampions(json);
+        fallbackBox.classList.remove('show');
+      }catch(err){
+        console.warn('Nie udało się automatycznie wczytać champions.json:', err);
+        fallbackBox.classList.add('show');
+      }
+    }
+
+    filePicker.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if(!file) return;
+      try{
+        const text = await file.text();
+        const json  = JSON.parse(text);
+        initWithChampions(json);
+        fallbackBox.classList.remove('show');
+      }catch(err){
+        alert('Nie udało się odczytać pliku JSON.');
+        console.error(err);
+      }finally{
+        filePicker.value = '';
+      }
+    });
+
+    // Inicjalizacja danych
+    function initWithChampions(json){
+      try{
+        const raw = json?.data || {};
+        const arr = Object.values(raw);
+        if(!arr.length) throw new Error('Brak championów w pliku.');
+        state.version = json.version || arr[0].version || state.version;
+        state.champs = arr.sort((a,b) => a.name.localeCompare(b.name, 'pl', { sensitivity:'base' }));
+        renderGrid();
+      }catch(e){
+        alert('Ten plik nie wygląda jak champions.json w oczekiwanym formacie.');
+        console.error(e);
+      }
+    }
+
+    // Start
+    setupSlots();
+    tryLoadFromLocalFile();
+  </script>
+</body>
+</html>
